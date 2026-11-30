@@ -49,6 +49,8 @@ def response_label(value):
         return 'Resultados mixtos'
     if value.startswith('No he intentado aplicar'):
         return 'Sin aplicación'
+    if value.startswith('No adquirí ningún conocimiento'):
+        return 'Sin conocimiento adquirido'
     return value
 
 

@@ -223,6 +223,9 @@ def heatmap(df, clean_column_names: dict = None, value_cols: list = None, codigo
     df_long["valor_int"] = df_long["valor"].astype(str).map(cat_to_int)
     matrix = df_long.pivot(index="variable", columns="codigo_ie", values="valor_int")
 
+    # Rows follow value_cols here: reordering the axis later with categoryarray desyncs customdata in the hover
+    if value_cols:
+        matrix = matrix.reindex(value_cols)
     # Sort columns (codigo_ie) alphabetically
     matrix = matrix[sorted(matrix.columns)]
     
@@ -275,6 +278,8 @@ def heatmap(df, clean_column_names: dict = None, value_cols: list = None, codigo
     hover_matrix = df_long.pivot(
         index="variable", columns="codigo_ie", values="valor"
     )
+    if value_cols:
+        hover_matrix = hover_matrix.reindex(value_cols)
     hover_matrix = hover_matrix[sorted(hover_matrix.columns)]
     
     fig.update_traces(

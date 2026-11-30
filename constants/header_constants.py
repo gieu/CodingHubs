@@ -37,22 +37,31 @@ NAVBAR_TEMPLATE = """
     <div class="nav-links">
         <a href="{BASE_URL}" target="_self">Inicio</a>
         <div class="dropdown">
-            <a href="#" class="dropbtn">Análisis <span class="arrow-down">▼</span></a>
+            <a href="#" class="dropbtn">Manizales <span class="arrow-down">▼</span></a>
             <div class="dropdown-content">
-                <a href="{BASE_URL}pares" target="_self">Pares Expertos</a>
-                <a href="{BASE_URL}encuentros_colaborativos_2025" target="_self">Encuentros Colaborativos 2025</a>
-                <a href="{BASE_URL}encuentros_colaborativos_2026" target="_self">Encuentros Colaborativos 2026</a>
-                <a href="{BASE_URL}observaciones" target="_self">Observaciones 2025</a>
-                <a href="{BASE_URL}observaciones_2026" target="_self">Observaciones 2026</a>
-                <a href="{BASE_URL}marco" target="_self">Marco de Calidad</a>
-                <a href="{BASE_URL}marco_bucaramanga" target="_self">Marco Bucaramanga</a>
-                <a href="{BASE_URL}estudiantes_analisis" target="_self">Evaluación a Estudiantes</a>
-                <a href="{BASE_URL}pares_analisis" target="_self">Análisis de Masters</a>
+                <span class="dropdown-label">2026</span>
+                <a href="{BASE_URL}encuentros_colaborativos_2026" target="_self">Encuentros Colaborativos</a>
+                <a href="{BASE_URL}observaciones_2026" target="_self">Observaciones</a>
+                <a href="{BASE_URL}biobots" target="_self">Biobots</a>
+                <a href="{BASE_URL}encuesta_cierre_2026" target="_self">Encuesta de cierre</a>
+                <span class="dropdown-label">2025</span>
+                <a href="{BASE_URL}encuentros_colaborativos_2025" target="_self">Encuentros Colaborativos</a>
+                <a href="{BASE_URL}observaciones" target="_self">Observaciones</a>
                 <a href="{BASE_URL}pares2024_2025" target="_self">Masters 2024-2025</a>
                 <a href="{BASE_URL}estudiantes2024_2025" target="_self">Estudiantes 2024-2025</a>
+                <span class="dropdown-label">General</span>
+                <a href="{BASE_URL}pares" target="_self">Pares Expertos</a>
+                <a href="{BASE_URL}marco" target="_self">Marco de Calidad</a>
+                <a href="{BASE_URL}estudiantes_analisis" target="_self">Evaluación a Estudiantes</a>
+                <a href="{BASE_URL}pares_analisis" target="_self">Análisis de Masters</a>
                 <a href="{BASE_URL}seguimiento_rural" target="_self">Seguimiento Rural</a>
-                <a href="{BASE_URL}biobots" target="_self">Biobots 2026 Manizales</a>
-                <a href="{BASE_URL}biobots2026_bucaramanga" target="_self">Biobots 2026 Bucaramanga</a>
+            </div>
+        </div>
+        <div class="dropdown">
+            <a href="#" class="dropbtn">Bucaramanga <span class="arrow-down">▼</span></a>
+            <div class="dropdown-content">
+                <a href="{BASE_URL}marco_bucaramanga" target="_self">Marco de Calidad</a>
+                <a href="{BASE_URL}biobots2026_bucaramanga" target="_self">Biobots 2026</a>
             </div>
         </div>
     </div>
@@ -152,18 +161,49 @@ def generar_css_personalizado(color_fondo_navbar=DEFAULT_COLOR_FONDO_NAVBAR):
         box-shadow: 0 8px 16px rgba(0, 0, 0, 0.2);
         z-index: 1;
         border-radius: 8px;
-        overflow: hidden;
+        max-height: calc(100vh - 90px); /* no pasar del borde inferior de la pantalla */
+        overflow-y: auto;
         border: 1px solid #ccc; /* Borde minimalista */
     }}
 
     .dropdown-content a {{
         color: white !important;
-        padding: 12px 16px;
+        padding: 7px 16px;
         text-decoration: none;
         display: block;
-        font-size: 16px;
+        white-space: nowrap;
+        font-size: 15px;
         transition: background-color 0.3s ease;
         margin: 0; /* Elimina el margen */
+    }}
+
+    /* Barra de scroll siempre visible y con contraste, para que se note que hay más opciones */
+    .dropdown-content {{
+        scrollbar-width: auto;
+        scrollbar-color: #FFD700 rgba(255, 255, 255, 0.15);
+    }}
+
+    .dropdown-content::-webkit-scrollbar {{
+        width: 10px;
+    }}
+
+    .dropdown-content::-webkit-scrollbar-track {{
+        background: rgba(255, 255, 255, 0.15);
+    }}
+
+    .dropdown-content::-webkit-scrollbar-thumb {{
+        background: #FFD700;
+        border-radius: 5px;
+    }}
+
+    .dropdown-content .dropdown-label {{
+        display: block;
+        padding: 8px 16px 4px;
+        font-size: 12px;
+        font-weight: bold;
+        text-transform: uppercase;
+        color: #FFD700;
+        border-top: 1px solid rgba(255, 255, 255, 0.2);
     }}
 
     .dropdown-content a:hover {{

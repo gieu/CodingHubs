@@ -68,6 +68,14 @@ def main():
                 url_path="marco_bucaramanga"
             )
         ],
+        "Encuestas de cierre": [
+            st.Page(
+                page="app_pages/encuesta_cierre_2026.py",
+                title="Encuesta de cierre 2026",
+                icon="⭐",
+                url_path="/encuesta_cierre_2026"
+            )
+        ],
         "Análisis de Masters": [
             st.Page(
                 page="app_pages/pares_analisis.py",

@@ -125,6 +125,15 @@ with tab2:
     else:
         solo_priorizadas = st.toggle("Prioriza la dimensión", key="marco_bucaramanga_prioriza")
         st.caption("Los estados toman como referencia el postest de junio de 2026.")
+        momentos_analisis = st.multiselect(
+            "Mediciones de las gráficas",
+            momentos_disponibles,
+            default=momentos_disponibles,
+            format_func=ETIQUETAS_MOMENTOS.get,
+            key="marco_bucaramanga_momentos_analisis",
+        )
+        if not momentos_analisis:
+            st.info("Selecciona al menos una medición para ver las gráficas de distribución y el mapa de calor.")
         instituciones = df[~df["codigo_ie"].isin(OPCIONES_INICIALES)]
         for numero, (dimension, archivo_id) in enumerate(DIMENSIONES, start=1):
             with st.expander(f"{numero}. {dimension}"):
@@ -153,7 +162,7 @@ with tab2:
                 )
                 etiquetas = {
                     momento: ETIQUETAS_MOMENTOS[momento]
-                    for momento in momentos_disponibles
+                    for momento in momentos_analisis
                     if momento in niveles and niveles[momento].isin(ESCALA_NIVELES).any()
                 }
                 if etiquetas:
@@ -162,9 +171,7 @@ with tab2:
 
                     fig = heatmap(niveles.reset_index(), etiquetas, list(etiquetas))
                     fig.update_layout(width=None, title="Mapa de calor por institución y medición")
-                    fig.update_yaxes(
-                        title_text="Medición", categoryorder="array", categoryarray=list(etiquetas.values())
-                    )
+                    fig.update_yaxes(title_text="Medición")
                     fig.update_traces(
                         hovertemplate="Institución: %{x}<br>Medición: %{y}<br>Nivel: %{customdata}<extra></extra>"
                     )
