@@ -1,4 +1,4 @@
-"""Agregaciones de las encuestas de cierre 2026 (Masters y docentes acompañados), sin datos personales."""
+"""Agregaciones de las encuestas de satisfacción 2026 (Masters y docentes acompañados), sin datos personales."""
 import pandas as pd
 
 from utils.biobots_bucaramanga import clean, response_label
@@ -94,7 +94,7 @@ BLOQUES_2025 = {
     **dict.fromkeys(['Q44_', 'Q45_', 'Q46_', 'Q55_', 'Q56_'], 'Desarrollo de conocimientos'),
     **dict.fromkeys(['Q47_', 'Q49_', 'Q50_', 'Q58_', 'Q59_'], 'Aplicación en la práctica'),
 }
-CAMPOS_2025 = {'Q3': 'Rol', 'Q40': 'Cohorte', 'QID32': 'Tipo de docente', 'Q40_16': 'Recomendación'}
+CAMPOS_2025 = {'Q3': 'Rol', 'Q40': 'Cohorte', 'QID32': 'Tipo de docente', 'Q40_16': 'Recomendación', 'Q23': 'Implementó'}
 ABIERTAS_2025 = ['Q54', 'Q27', 'Q28']
 ROLES_2025 = {'Coding Hub Master': 'Coding Hub Masters', 'Docente acompañado': 'Docentes acompañados'}
 # Qualtrics separó las preguntas de satisfacción en dos bloques según el rol declarado.
@@ -109,6 +109,7 @@ def acuerdo(valor):
     if not isinstance(valor, str):
         return valor
     texto = valor.split('. ', 1)[-1].strip() if valor[:1].isdigit() else valor.strip()
+    texto = texto[:1].upper() + texto[1:].lower()  # 2024 usa 'De Acuerdo'
     return 'Neutro' if texto.startswith('Ni de acuerdo') else texto
 
 
@@ -139,6 +140,42 @@ def preparar_2025(crudo):
     for rol, nombre in ROLES_2025.items():
         grupos[nombre] = df[df['Rol'] == rol].dropna(axis=1, how='all').reset_index(drop=True)
     return grupos
+
+
+HISTORICO_2024_URL = 'https://docs.google.com/spreadsheets/d/1vfVHMSVxHU4erGdTlGPZ2hjn2CN2xXHc7UqxKD1X6Xs/export?format=csv'
+# Bloques de 2024 -> nombre del bloque equivalente en 2025.
+BLOQUES_2024 = {
+    'Plan de Acompañamiento Institucional': 'Acompañamiento institucional, talleres y mentoría',
+    'Habilidades de mentoría y para la colaboración': 'Formación en mentoría y colaboración',
+    'Percepción British Council': 'British Council y Reino Unido',
+    'Formación entre pares': 'Formación entre pares',
+    'Habilidades de Acompañamiento de los Coding Hub Masters': 'Acompañamiento de los Coding Hub Masters',
+    'Modelo de experticia colaborativa': 'Modelo de experticia colaborativa',
+}
+CONTROL_ATENCION = 'Seleccione la opción'
+
+
+def preparar_2024(crudo):
+    """Encuesta de satisfacción 2024 con los bloques de 2025, sin datos personales, separada por rol."""
+    nombres = list(crudo.columns.str.strip())  # al quitar espacios quedan nombres repetidos: se accede por posición
+
+    def campo(inicio):
+        return crudo.iloc[:, next(i for i, c in enumerate(nombres) if c.startswith(inicio))]
+
+    rol = campo('Rol en el programa').astype('string').str.strip()
+    autorizados = campo('Acepto la política').astype('string').str.strip().eq('Sí') & rol.isin(ROLES_2025)
+    datos = {'Rol': rol, 'Recomendación': campo('En una escala del 1 al 10'),
+             'Implementó': campo('Pude implementar actividades')}
+    for i, nombre in enumerate(nombres):
+        bloque = nombre.split(' [')[0]
+        if nombre.startswith('¿'):
+            datos[nombre] = crudo.iloc[:, i]
+        elif bloque in BLOQUES_2024 and CONTROL_ATENCION not in nombre:
+            datos.setdefault(f'{PREFIJO_SATISFACCION}{BLOQUES_2024[bloque]} [{indicador(nombre)}]',
+                             crudo.iloc[:, i].map(acuerdo))
+    df = pd.DataFrame(datos)[autorizados]
+    return {nombre: df[df['Rol'] == r].dropna(axis=1, how='all').reset_index(drop=True)
+            for r, nombre in ROLES_2025.items()}
 
 
 def columna(df, inicio):
