@@ -68,10 +68,10 @@ def main():
                 url_path="marco_bucaramanga"
             )
         ],
-        "Encuestas de cierre": [
+        "Satisfacción": [
             st.Page(
                 page="app_pages/encuesta_cierre_2026.py",
-                title="Encuesta de cierre 2026",
+                title="Satisfacción",
                 icon="⭐",
                 url_path="/encuesta_cierre_2026"
             )
