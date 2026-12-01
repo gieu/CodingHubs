@@ -161,7 +161,7 @@ def _bars(rows, title, colors=None, horizontal=True):
     _show(fig)
 
 
-def _categorical_rows(df, column):
+def _categorical_rows(df, column, totals=None):
     if column not in df:
         return pd.DataFrame(columns=["momento", "categoria", "porcentaje", "cantidad", "total"])
     clean = df.copy()
@@ -170,7 +170,7 @@ def _categorical_rows(df, column):
         clean[column] = clean[column].str.replace("º", "°", regex=False)
     rows = clean.groupby(["momento", column], observed=True).size().reset_index(name="cantidad")
     categories = clean[column].drop_duplicates().tolist()
-    totals = clean.groupby("momento").size()
+    totals = clean.groupby("momento").size() if totals is None else totals
     combinations = pd.MultiIndex.from_product(
         [_moments(clean), categories], names=["momento", column]
     )
@@ -457,12 +457,14 @@ def observaciones_generales(obs_generales, momentos_practicas=None):
         _missing("Comparación de grados", [c for c in ["grado", "grado_guia"] if c not in users])
 
     st.subheader("Distribución de observaciones con uso de guías de aprendizaje")
-    st.caption(f"{len(users)} observaciones con respuesta Sí al uso de guías. Cada distribución usa ese subconjunto por momento.")
+    st.caption(f"{len(users)} observaciones con respuesta Sí al uso de guías. "
+               "Los porcentajes usan el total de clases observadas de cada momento.")
+    totals = df.groupby("momento").size()
     for column, label in {"sexo_docente": "Sexo del docente", "grado": "Grado observado", "asignatura": "Asignatura"}.items():
         if column not in users:
             _missing(label, [column])
             continue
-        _bars(_categorical_rows(users, column), f"Observaciones con uso de guías por {label.lower()}", horizontal=False)
+        _bars(_categorical_rows(users, column, totals), f"Observaciones con uso de guías por {label.lower()}", horizontal=False)
 
 
 PRIMM = {
@@ -474,11 +476,11 @@ PRIMM = {
 }
 
 
-def _group_detail(df, mapping, title, checklist=False, horizontal=True):
+def _group_detail(df, mapping, title, checklist=False, horizontal=True, totals=None):
     missing = [c for c in mapping if c not in df]
     if missing:
         _missing(title + " (campos no disponibles)", missing)
-    _bars(_percent_rows(df, mapping, checklist), title, horizontal=horizontal)
+    _bars(_percent_rows(df, mapping, checklist, totals), title, horizontal=horizontal)
 
 
 def observaciones_ti(obs_generales):
@@ -490,26 +492,31 @@ def observaciones_ti(obs_generales):
         return
     connected = _flag(df, required[0])
     disconnected = _flag(df, required[1])
-    classified = df[connected.notna() & disconnected.notna()].copy()
-    if classified.empty:
+    valid = connected.notna() & disconnected.notna()
+    if not valid.any():
         st.info("No hay respuestas sobre actividades TI en la fuente actual.")
         return
+    totals = df.groupby("momento").size()
     def classify(index):
+        if not valid[index]:
+            return "Sin dato"
         c, d = bool(connected[index]), bool(disconnected[index])
         return "Ambas" if c and d else "Conectada" if c else "Desconectada" if d else "Ninguna"
+    classified = df.copy()
     classified["tipo_actividad"] = [classify(i) for i in classified.index]
-    st.caption(f"{len(classified)} observaciones con respuesta válida en ambos tipos de actividad. "
-               "Se cuentan observaciones de clase, no docentes únicos.")
+    st.caption(f"{int(valid.sum())} de {len(df)} observaciones con respuesta válida en ambos tipos de actividad. "
+               "Se cuentan observaciones de clase, no docentes únicos. Todos los porcentajes de esta sección "
+               "usan el total de clases observadas de cada momento.")
     _bars(_categorical_rows(classified, "tipo_actividad"), "Distribución de observaciones según tipo de actividad", horizontal=False)
 
     st.subheader("Prácticas en actividades desconectadas")
     disconnected_df = df[disconnected.fillna(False)].copy()
-    st.caption(f"{len(disconnected_df)} observaciones con actividad desconectada. Cada práctica usa sus respuestas válidas.")
+    st.caption(f"{len(disconnected_df)} observaciones con actividad desconectada.")
     _group_detail(disconnected_df, {
         "act_desconectada_compartir": "Estudiantes comparten la solución",
         "act_desconectada_cierre": "Onda semántica: cierre relacionado con el tema",
         "act_desconectada_eficacia": "Aplicación efectiva de conceptos o subhabilidades",
-    }, "Prácticas en actividades desconectadas")
+    }, "Prácticas en actividades desconectadas", totals=totals)
 
     st.subheader("Prácticas en actividades conectadas")
     connected_df = df[connected.fillna(False)].copy()
@@ -522,7 +529,7 @@ def observaciones_ti(obs_generales):
         if available:
             group_df[group] = pd.concat([_flag(connected_df, c, True).fillna(False) for c in available], axis=1).any(axis=1)
             group_map[group] = group
-    _bars(_percent_rows(group_df, group_map), "Observaciones por grupo PRIMM", horizontal=False)
+    _bars(_percent_rows(group_df, group_map, totals=totals), "Observaciones por grupo PRIMM", horizontal=False)
     st.subheader("Distribución por práctica dentro de cada grupo PRIMM")
     for group, mapping in PRIMM.items():
         if group not in group_df:
@@ -530,7 +537,7 @@ def observaciones_ti(obs_generales):
             continue
         subset = connected_df[group_df[group]].copy()
         st.caption(f"{group}: {len(subset)} observaciones con al menos una práctica de este grupo.")
-        _group_detail(subset, mapping, f"PRIMM — {group}: distribución por práctica", checklist=True)
+        _group_detail(subset, mapping, f"PRIMM — {group}: distribución por práctica", checklist=True, totals=totals)
 
     st.subheader("Estrategias conectadas")
     _group_detail(connected_df, {
@@ -539,7 +546,7 @@ def observaciones_ti(obs_generales):
         "estrategia_evaluacion": "Evaluación de pares", "estrategia_proyectos": "Aprendizaje basado en proyectos",
         "estrategia_diseno": "Pensamiento de diseño", "estrategia_tinkering": "Tinkering",
         "estrategia_ninguna": "No se observa ninguna estrategia",
-    }, "Estrategias en observaciones con actividad conectada", checklist=True)
+    }, "Estrategias en observaciones con actividad conectada", checklist=True, totals=totals)
 
 
 def observaciones_stem(obs_generales):
@@ -554,9 +561,8 @@ def observaciones_stem(obs_generales):
     sub = _flag(df, "subhabilidades_comp")
     flags = pd.concat([_flag(df, c) for c in main], axis=1)
     valid = sub.notna() & flags.notna().all(axis=1)
-    complete = df[valid].copy()
     total_by_moment = df.groupby("momento").size()
-    valid_by_moment = complete.groupby("momento").size()
+    valid_by_moment = df[valid].groupby("momento").size()
     completeness = "; ".join(
         f"{moment}: {int(valid_by_moment.get(moment, 0))}/{int(total_by_moment.get(moment, 0))}"
         for moment in _moments(df)
@@ -566,20 +572,25 @@ def observaciones_stem(obs_generales):
     if without_data:
         st.info(f"Sin datos válidos de subhabilidades y Weintrop en: {', '.join(without_data)}. "
                 "Estos momentos tienen clases observadas, pero faltan respuestas en la fuente para calcular estas gráficas; no equivalen a 0%.")
-    if complete.empty:
+    if not valid.any():
         return
+    st.caption("Todos los porcentajes de esta sección usan el total de clases observadas de cada momento; "
+               "las clases que no aplican una práctica o no tienen respuesta cuentan en el denominador.")
     weintrop = flags.fillna(False).any(axis=1)
-    complete["tipo_practica"] = [
-        "Ambas" if sub[i] and weintrop[i] else "Solo subhabilidades" if sub[i] else "Solo Weintrop" if weintrop[i] else "Ninguna"
-        for i in complete.index]
-    _bars(_categorical_rows(complete, "tipo_practica"), "Distribución de observaciones según tipo de práctica STEM", horizontal=False)
+    typed = df.copy()
+    typed["tipo_practica"] = [
+        "Sin dato" if not valid[i] else "Ambas" if sub[i] and weintrop[i] else "Solo subhabilidades" if sub[i]
+        else "Solo Weintrop" if weintrop[i] else "Ninguna"
+        for i in typed.index]
+    _bars(_categorical_rows(typed, "tipo_practica"), "Distribución de observaciones según tipo de práctica STEM", horizontal=False)
     st.subheader("Detalle de subhabilidades aplicadas")
     _group_detail(df[sub.fillna(False)].copy(), {
         "descomposicion": "Descomposición", "patrones": "Patrones", "algoritmico": "Pensamiento algorítmico",
         "depuracion": "Depuración", "abstraccion": "Abstracción", "logico": "Pensamiento lógico",
-    }, "Subhabilidades en observaciones que las aplican", horizontal=False)
+    }, "Subhabilidades en observaciones que las aplican", horizontal=False, totals=total_by_moment)
     st.subheader("Detalle de prácticas de Weintrop aplicadas")
-    _group_detail(df[weintrop].copy(), main, "Distribución general de prácticas de Weintrop", horizontal=False)
+    _group_detail(df[weintrop].copy(), main, "Distribución general de prácticas de Weintrop", horizontal=False,
+                  totals=total_by_moment)
     dimensions = {
         "practicas_datos": {"recoleccion_datos": "Recolección de datos", "patrones_datos": "Patrones en datos", "organizacion_datos": "Organización de datos", "visualizacion_datos": "Visualización de datos"},
         "practicas_programacion": {"descomposicion_prog": "Descomposición", "instrucciones_prog": "Instrucciones paso a paso", "codificacion": "Codificación", "depuracion_prog": "Depuración"},
@@ -587,4 +598,5 @@ def observaciones_stem(obs_generales):
         "pensamiento_sistemico": {"datos_numericos": "Datos numéricos", "relaciones_numericas": "Relaciones numéricas", "impacto_variables": "Impacto de variables"},
     }
     for column, mapping in dimensions.items():
-        _group_detail(df[_flag(df, column).fillna(False)].copy(), mapping, f"{main[column]}: distribución por subpráctica", horizontal=False)
+        _group_detail(df[_flag(df, column).fillna(False)].copy(), mapping, f"{main[column]}: distribución por subpráctica",
+                      horizontal=False, totals=total_by_moment)

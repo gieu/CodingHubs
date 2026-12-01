@@ -43,7 +43,7 @@ NAVBAR_TEMPLATE = """
                 <a href="{BASE_URL}encuentros_colaborativos_2026" target="_self">Encuentros Colaborativos</a>
                 <a href="{BASE_URL}observaciones_2026" target="_self">Observaciones</a>
                 <a href="{BASE_URL}biobots" target="_self">Biobots</a>
-                <a href="{BASE_URL}encuesta_cierre_2026" target="_self">Encuesta de cierre</a>
+                <a href="{BASE_URL}encuesta_cierre_2026" target="_self">Satisfacción</a>
                 <span class="dropdown-label">2025</span>
                 <a href="{BASE_URL}encuentros_colaborativos_2025" target="_self">Encuentros Colaborativos</a>
                 <a href="{BASE_URL}observaciones" target="_self">Observaciones</a>
