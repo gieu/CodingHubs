@@ -8,6 +8,7 @@ import plotly.express as px
 SURVEY_URL = 'https://docs.google.com/spreadsheets/d/1NEywB_s8a6bF-g-sNE33T6fm9W5NOLxqoyVKDM-fGCQ/export?format=csv'
 SOURCE_URL = 'https://docs.google.com/spreadsheets/d/1NEywB_s8a6bF-g-sNE33T6fm9W5NOLxqoyVKDM-fGCQ/edit'
 AGREEMENT = ['Totalmente en desacuerdo', 'En desacuerdo', 'Neutro', 'De acuerdo', 'Totalmente de acuerdo']
+DARK_FILLS = {'#CC6600', '#00A651'}
 COLORS = ['#CC6600', '#F39C12', '#B0BEC5', '#1DB2E8', '#00A651']
 GROUPS = [
     ('Formación, materiales y acompañamiento', 'A continuación, indique su nivel de acuerdo con las siguientes afirmaciones relacionadas con la formación', AGREEMENT),
@@ -67,6 +68,42 @@ def distribution(df, prefix):
     return pd.DataFrame(records, columns=['Indicador', 'Respuesta', 'n', 'Base', 'Porcentaje'])
 
 
+# Versiones cortas para el eje vertical (la tabla de cifras conserva el texto completo).
+SHORT_LABELS = [
+    ('Me resultó fácil usar el juego', 'Me resultó fácil usar Biobots en clase'),
+    ('talleres de formación me ayudaron', 'Los talleres me ayudaron a comprender los escenarios'),
+    ('talleres de formación fortalecieron', 'Los talleres fortalecieron mi confianza para implementar'),
+    ('material de apoyo empleado', 'El material de apoyo fue útil para aprender a implementar'),
+    ('trabajo colaborativo con otros docentes', 'El trabajo con otros docentes enriqueció mis estrategias'),
+    ('librillo de mapas) fueron claras', 'Las guías del juego fueron claras'),
+    ('librillo de mapas) fueron útiles', 'Las guías del juego fueron útiles para implementar'),
+    ('sesiones de acompañamiento presencial', 'El acompañamiento presencial fue útil para implementar'),
+    ('acompañamiento en el aula realizado', 'El acompañamiento en aula mejoró mi implementación'),
+    ('capaz de implementar Biobots de manera autónoma', 'Puedo implementar Biobots de forma autónoma'),
+    ('incorporarse de forma continua', 'Biobots puede incorporarse de forma continua'),
+    ('plan de estudios', 'Biobots puede incorporarse al plan de estudios'),
+    ('Recomendaría BioBots', 'Recomendaría BioBots a otros docentes'),
+    ('habilidades para desarrollar el pensamiento computacional', 'Tengo las habilidades para desarrollar PC'),
+    ('puedo diseñar una clase', 'Puedo diseñar una clase que desarrolle PC'),
+    ('enseñar fácilmente sobre nuevas herramientas', 'Puedo enseñar fácilmente nuevas herramientas de PC'),
+    ('evaluar la idoneidad', 'Puedo evaluar estrategias pedagógicas de PC'),
+    ('Liderar sesiones', 'Liderar sesiones de juego'),
+    ('Identificar subhabilidades', 'Identificar subhabilidades de PC'),
+    ('Identificar oportunidades', 'Identificar oportunidades en matemáticas'),
+    ('Reconocer estrategias de aula', 'Reconocer estrategias de equidad de género'),
+    ('Conocer estrategias de gestión', 'Conocer estrategias de gestión de aula'),
+    ('Lidero sesiones', 'Lidero sesiones de juego'),
+    ('Identifico subhabilidades', 'Identifico subhabilidades de PC'),
+    ('Integro oportunidades', 'Integro conocimientos matemáticos'),
+    ('Implemento estrategias de aula', 'Implemento estrategias de equidad de género'),
+    ('Aplico estrategias de gestión', 'Aplico estrategias de gestión de aula'),
+]
+
+
+def short_label(value):
+    return next((short for key, short in SHORT_LABELS if key in value), value.rstrip('.'))
+
+
 def wrapped(value, width=58):
     return '<br>'.join(textwrap.wrap(value, width))
 
@@ -74,12 +111,12 @@ def wrapped(value, width=58):
 def stacked_figure(table, title, order):
     data = table.copy()
     if data['Base'].nunique() == 1:
-        data['Etiqueta'] = data['Indicador'].map(wrapped)
+        data['Etiqueta'] = data['Indicador'].map(lambda v: wrapped(short_label(v), 40))
         base = int(data['Base'].iloc[0])
         title = f'{title}<br><span style="font-size:14px;font-weight:normal">{base} respuestas por pregunta</span>'
     else:
         data['Etiqueta'] = data.apply(
-            lambda r: f"{wrapped(r['Indicador'])}<br>(n={r['Base']})", axis=1
+            lambda r: f"{wrapped(short_label(r['Indicador']), 40)}<br>(n={r['Base']})", axis=1
         )
     palette = dict(zip(order, COLORS if len(order) == 5 else (
         COLORS + ['#ECEFF1'] if len(order) == 6 else ['#F39C12', '#B0BEC5', '#1DB2E8', '#00A651'])))
@@ -101,18 +138,25 @@ def stacked_figure(table, title, order):
             center = start + float(percentage) / 2
             offsets[label] = start + float(percentage)
             shift = 0
-            if percentage < 4:
+            tiny = percentage < 1.5
+            if tiny:
                 index = small_labels.get(label, 0)
                 shift = 16 if index % 2 == 0 else -16
                 small_labels[label] = index + 1
-            value = f'{percentage:.1f}%' if percentage >= 0.1 else f'{percentage:.3g}%'
+            value = f'{percentage:.0f}%' if percentage >= 1 else f'{percentage:.3g}%'
+            # Segmentos normales: texto directo sobre la barra, sin caja.
+            # Segmentos diminutos (<1.5%) no caben: se separan y conservan caja.
+            on_dark = palette.get(trace.name) in DARK_FILLS
             fig.add_annotation(
                 x=center, y=label, text=value,
                 showarrow=False, xanchor='center', yanchor='middle', yshift=shift,
-                font=dict(size=12, color='#203447'),
-                bgcolor='rgba(255,255,255,0.92)',
-                bordercolor='rgba(44,62,80,0.20)', borderwidth=1, borderpad=2,
+                font=dict(size=14,
+                          color='#203447' if tiny or not on_dark else '#FFFFFF'),
+                bgcolor='rgba(255,255,255,0.92)' if tiny else None,
+                bordercolor='rgba(44,62,80,0.20)' if tiny else None,
+                borderwidth=1 if tiny else 0, borderpad=2,
             )
+    fig.update_traces(marker_line=dict(color='white', width=1.5))
     fig.update_layout(
         barmode='stack',
         legend=dict(

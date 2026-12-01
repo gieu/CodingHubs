@@ -39,7 +39,8 @@ class SurveyAggregationTest(unittest.TestCase):
         self.assertEqual([label.text for label in labels[:2]], ['0.01%', '0.01%'])
         self.assertNotEqual(labels[0].yshift, labels[1].yshift)
         self.assertAlmostEqual(labels[2].x, 50.01)
-        self.assertTrue(all(label.bgcolor and label.font.color == '#203447' for label in labels))
+        self.assertTrue(all(label.bgcolor and label.font.color == '#203447' for label in labels[:2]))
+        self.assertFalse(labels[2].bgcolor)
 
     def test_unknown_categories_are_preserved(self):
         table = distribution(pd.DataFrame({'Pregunta [Indicador]': ['Nueva categoría', 'De acuerdo']}), 'Pregunta')
