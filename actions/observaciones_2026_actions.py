@@ -95,6 +95,11 @@ def _wrap(text, width=40):
     return "<br>".join(textwrap.wrap(str(text), width=width))
 
 
+def _label(moment, n):
+    """Nombre del momento con su N debajo, para leyendas y títulos."""
+    return f"{moment}<br>n={int(n)}" if pd.notna(n) else str(moment)
+
+
 def _show(fig, margin=None, legend=None):
     # Construir las trazas con listas evita arrays binarios incompatibles con
     # algunas versiones del frontend Streamlit y conserva los números reales.
@@ -144,7 +149,7 @@ def _bars(rows, title, colors=None, horizontal=True):
         axis = {"x": values, "y": [_wrap(c) for c in categories], "orientation": "h"} if horizontal else {
             "x": [_wrap(c, 23) for c in categories], "y": values}
         fig.add_trace(go.Bar(
-            **axis, name=moment, marker_color=colors.get(moment, CATEGORY_COLORS[index % len(CATEGORY_COLORS)]),
+            **axis, name=_label(moment, part["total"].max()), marker_color=colors.get(moment, CATEGORY_COLORS[index % len(CATEGORY_COLORS)]),
             text=[f"{v:.1f}%" if v is not None else "" for v in values],
             textposition="outside", cliponaxis=False, customdata=custom,
             hovertemplate="%{customdata[2]}<br>%{text}<br>Observaciones: %{customdata[0]} de %{customdata[1]}<extra>%{fullData.name}</extra>",
@@ -255,7 +260,7 @@ def instantaneas(instantaneas, observaciones):
         rows = (len(moments) + columns - 1) // columns
         fig = make_subplots(
             rows=rows, cols=columns, shared_yaxes=True, shared_xaxes=True,
-            subplot_titles=moments, horizontal_spacing=0.06, vertical_spacing=0.14,
+            subplot_titles=[f"{m} (n={int(totals_by_moment[m])})" for m in moments], horizontal_spacing=0.06, vertical_spacing=0.14,
         )
         shown_categories = set()
         for index, moment in enumerate(moments):
@@ -317,7 +322,7 @@ def instantaneas(instantaneas, observaciones):
             colorbar=dict(title="Porcentaje"),
             hovertemplate="Acción: %{y}<br>Instantánea %{x}<br>%{z:.1f}%<br>Observaciones: %{customdata[0]} de %{customdata[1]}<extra></extra>",
         ))
-        fig.update_layout(title=_wrap(f"¿Qué está haciendo el docente? — {moment}", 70),
+        fig.update_layout(title=_wrap(f"¿Qué está haciendo el docente? — {moment} (n={total})", 70),
                           height=max(450, len(actions) * 38 + 170))
         fig.update_xaxes(tickmode="array", tickvals=numbers, title="Instantánea")
         fig.update_yaxes(autorange="reversed")
@@ -363,7 +368,7 @@ def _practice_comparison(rows):
         fig.add_trace(go.Scatter(
             x=part["porcentaje"].tolist(),
             y=[[groups[c] for c in part_categories], [_wrap(labels[c]) for c in part_categories]],
-            mode="markers+text", name=moment,
+            mode="markers+text", name=_label(moment, part["total"].max()),
             marker=dict(color=MOMENT_COLORS.get(moment, CATEGORY_COLORS[0]),
                         size=17 if moment == "Pretest" else 10,
                         symbol="circle-open" if moment == "Pretest" else "diamond",
@@ -435,7 +440,7 @@ def observaciones_generales(obs_generales, momentos_practicas=None):
                 part = counts[counts["momento"] == moment]
                 fig.add_trace(go.Scatter(
                     x=part["grado"].tolist(), y=part["grado_guia"].tolist(), mode="markers+text",
-                    name=moment, marker=dict(color=MOMENT_COLORS.get(moment, CATEGORY_COLORS[i % len(CATEGORY_COLORS)]),
+                    name=_label(moment, part["cantidad"].sum()), marker=dict(color=MOMENT_COLORS.get(moment, CATEGORY_COLORS[i % len(CATEGORY_COLORS)]),
                                             size=(part["cantidad"] * 5 + (24 if moment == "Pretest" else 12)).tolist(),
                                             symbol={"Pretest": "circle-open", "Postest": "diamond"}.get(moment, "circle"),
                                             line=dict(width=2), opacity=0.9),
