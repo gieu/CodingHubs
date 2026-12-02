@@ -300,6 +300,11 @@ def _lineas_conductas(df, catalogo, grupos):
 COLORES_GENERO = {'Masculino': '#119713', 'Femenino': '#FA960B'}
 
 
+def etiqueta_x(texto, ancho=14):
+    """Parte la etiqueta en líneas para que el eje X no necesite inclinarse."""
+    return "<br>".join(textwrap.wrap(str(texto), ancho, break_long_words=False))
+
+
 def barras_conductas_genero_que(df, df_docentes):
     _barras_conductas_genero(df, df_docentes, CONDUCTAS_QUE, 'qué')
 
@@ -338,6 +343,21 @@ def _barras_conductas_genero(df, df_docentes, catalogo, nombre_grupo):
     datos["rol"] = datos["rol"].astype("string").str.strip().replace({"D": "DA"})
     datos["Participante"] = datos["rol"].map(PARTICIPANTES_LINEAS)
 
+    # Personas totales por tipo (hoja Docentes únicos): base del % por tipo de participante.
+    base_tipo = df_docentes[["id_respuesta", "codigo", "rol"]].copy() if "rol" in df_docentes.columns else None
+    if base_tipo is not None:
+        base_tipo["rol"] = base_tipo["rol"].astype("string").str.strip().replace({"D": "DA"})
+        base_tipo["codigo"] = base_tipo["codigo"].astype("string").str.strip()
+        base_tipo = base_tipo.drop_duplicates(subset=["id_respuesta", "codigo"])
+        base_tipo["Participante"] = base_tipo["rol"].map(PARTICIPANTES_LINEAS)
+        totales_tipo = base_tipo.dropna(subset=["Participante"]).groupby("Participante").size()
+    else:
+        totales_tipo = pd.Series(dtype=int)
+
+    # Observaciones por tipo de participante, antes de filtrar por sexo (esta gráfica no usa género).
+    obs_tipo = datos.dropna(subset=["Participante"]).rename(columns={"conducta": "Conducta"})
+    obs_tipo["persona"] = obs_tipo["id_respuesta"].astype(str) + "|" + obs_tipo["codigo"].astype(str)
+
     sexos = df_docentes[["id_respuesta", "codigo", "sexo"]].copy()
     sexos["codigo"] = sexos["codigo"].astype("string").str.strip()
     sexos["sexo"] = sexos["sexo"].astype("string").str.strip().str.title()
@@ -362,34 +382,58 @@ def _barras_conductas_genero(df, df_docentes, catalogo, nombre_grupo):
 
     orden = [c for c in catalogo.values() if c in set(datos["Conducta"])]
     todos = _porcentajes(datos, ["Conducta"])
-    por_participante = _porcentajes(datos.dropna(subset=["Participante"]), ["Conducta", "Participante"])
+    todos["Conducta"] = todos["Conducta"].map(etiqueta_x)
 
     fig = px.bar(
         todos, x="Conducta", y="Porcentaje", color="Género", barmode="group", text="Porcentaje",
         title=f"Participación por conducta del {nombre_grupo} y género (todos los participantes)",
         labels={"Porcentaje": "% de las personas que mostraron la conducta"},
         color_discrete_map=COLORES_GENERO,
-        category_orders={"Conducta": orden, "Género": list(COLORES_GENERO)},
+        category_orders={"Conducta": [etiqueta_x(c) for c in orden], "Género": list(COLORES_GENERO)},
         hover_data={"Personas": True, "Total": True},
     )
     fig.update_traces(texttemplate="%{text:.1f}%", textposition="outside")
-    fig.update_layout(height=480, yaxis=dict(range=[0, 115]), xaxis=dict(tickangle=-30, automargin=True))
+    fig.update_layout(height=480, yaxis=dict(range=[0, 115]), xaxis=dict(tickangle=0, automargin=True))
     st.plotly_chart(fig, use_container_width=True, config=chart_config)
 
+    if not obs_tipo.empty and not totales_tipo.empty:
+        por_tipo = (obs_tipo.groupby(["Conducta", "Participante"])["persona"].nunique()
+                    .rename("Personas").reset_index())
+        por_tipo["Total"] = por_tipo["Participante"].map(totales_tipo)
+        por_tipo["Porcentaje"] = (por_tipo["Personas"] / por_tipo["Total"] * 100).round(1)
+        por_tipo["Conducta"] = por_tipo["Conducta"].map(etiqueta_x)
+        fig = px.bar(
+            por_tipo, x="Conducta", y="Porcentaje", color="Participante", barmode="group", text="Porcentaje",
+            title=f"Conductas del {nombre_grupo}: % de cada tipo de participante que las mostró",
+            labels={"Porcentaje": "% de las personas de ese tipo", "Participante": "Tipo de participante"},
+            color_discrete_map=COLORES_PARTICIPANTES_LINEAS,
+            category_orders={"Conducta": [etiqueta_x(c) for c in orden],
+                             "Participante": list(PARTICIPANTES_LINEAS.values())},
+            hover_data={"Personas": True, "Total": True},
+        )
+        fig.update_traces(texttemplate="%{text:.1f}%", textposition="outside")
+        fig.update_layout(height=480, yaxis=dict(range=[0, 115]), xaxis=dict(tickangle=0, automargin=True),
+                          legend=dict(orientation="h", x=0, y=1.12))
+        st.plotly_chart(fig, use_container_width=True, config=chart_config)
+        st.caption("Base: personas de cada tipo registradas en los encuentros (Coding Hub Masters y docentes acompañados). "
+                   "Una persona = un código dentro de un encuentro; cuenta si mostró la conducta al menos una vez.")
+
+    por_participante = _porcentajes(datos.dropna(subset=["Participante"]), ["Conducta", "Participante"])
     if not por_participante.empty:
+        por_participante["Conducta"] = por_participante["Conducta"].map(etiqueta_x)
         fig = px.bar(
             por_participante, x="Conducta", y="Porcentaje", color="Género", barmode="group", text="Porcentaje",
             facet_row="Participante",
             title=f"Participación por conducta del {nombre_grupo} y género, por tipo de participante",
             labels={"Porcentaje": "% de las personas que mostraron la conducta"},
             color_discrete_map=COLORES_GENERO,
-            category_orders={"Conducta": orden, "Género": list(COLORES_GENERO),
+            category_orders={"Conducta": [etiqueta_x(c) for c in orden], "Género": list(COLORES_GENERO),
                              "Participante": list(PARTICIPANTES_LINEAS.values())},
             hover_data={"Personas": True, "Total": True},
         )
         fig.update_traces(texttemplate="%{text:.1f}%", textposition="outside")
         fig.update_layout(height=700, yaxis=dict(range=[0, 115]), yaxis2=dict(range=[0, 115]),
-                          xaxis=dict(tickangle=-30, automargin=True), xaxis2=dict(tickangle=-30))
+                          xaxis=dict(tickangle=0, automargin=True), xaxis2=dict(tickangle=0, automargin=True))
         fig.for_each_annotation(lambda a: a.update(text=a.text.split("=")[-1]))
         st.plotly_chart(fig, use_container_width=True, config=chart_config)
 
@@ -443,7 +487,7 @@ COLORES_GRUPOS_ACCIONES = {
 
 
 def _envolver(texto, ancho=18):
-    return "<br>".join(textwrap.wrap(str(texto), ancho))
+    return "<br>".join(textwrap.wrap(str(texto), ancho, break_long_words=False))
 
 
 def burbujas_acciones_momento(df):
