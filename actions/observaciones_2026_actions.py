@@ -29,6 +29,7 @@ MOMENT_COLORS = {
     "2025_1": CATEGORY_COLORS[2], "2025_2": CATEGORY_COLORS[3],
     "2026_1": CATEGORY_COLORS[4],
 }
+HISTORICAL_COMPARISON_MOMENTS = ("2024_1", "2026_1")
 ACTION_COLORS = {
     "Instrucción docente": CATEGORY_COLORS[0],
     "Interacción": CATEGORY_COLORS[1],
@@ -345,46 +346,53 @@ GENERAL_PRACTICES = {
 
 
 
-def _practice_comparison(rows):
+def _comparison(rows, title, *, grouped=False):
     if rows.empty:
-        st.info("No hay respuestas de prácticas para comparar.")
+        st.info(f"{title}: no hay respuestas disponibles para comparar.")
         return
     categories = rows["categoria"].drop_duplicates().tolist()
-    groups = {category: category.split(": ", 1)[0] for category in categories}
-    labels = {category: category.split(": ", 1)[1] for category in categories}
+
+    def category_axis(values):
+        if grouped:
+            groups, labels = zip(*(value.split(": ", 1) for value in values))
+            return [list(groups), [_wrap(label) for label in labels]]
+        return [_wrap(value) for value in values]
+
     moments = _moments(rows)
-    endpoints = ["Pretest", "Postest"] if {"Pretest", "Postest"}.issubset(moments) else ["2024_1", "2026_1"]
+    endpoints = ["Pretest", "Postest"] if {"Pretest", "Postest"}.issubset(moments) else list(HISTORICAL_COMPARISON_MOMENTS)
     fig = go.Figure()
     for category in categories:
         part = rows[rows["categoria"] == category]
         if set(endpoints).issubset(part["momento"]):
             values = part.set_index("momento").loc[endpoints, "porcentaje"].tolist()
-            fig.add_trace(go.Scatter(x=values, y=[[groups[category]] * 2, [_wrap(labels[category])] * 2],
+            fig.add_trace(go.Scatter(x=values, y=category_axis([category] * 2),
                                     mode="lines", line=dict(color="lightgray", width=2),
                                     showlegend=False, hoverinfo="skip"))
     for moment in moments:
         part = rows[rows["momento"] == moment]
         part_categories = part["categoria"].tolist()
+        baseline = moment == "Pretest"
         fig.add_trace(go.Scatter(
             x=part["porcentaje"].tolist(),
-            y=[[groups[c] for c in part_categories], [_wrap(labels[c]) for c in part_categories]],
+            y=category_axis(part_categories),
             mode="markers+text", name=_label(moment, part["total"].max()),
             marker=dict(color=MOMENT_COLORS.get(moment, CATEGORY_COLORS[0]),
-                        size=17 if moment == "Pretest" else 10,
-                        symbol="circle-open" if moment == "Pretest" else "diamond",
+                        size=17 if baseline else 10,
+                        symbol="circle-open" if baseline else "diamond",
                         line=dict(width=2)),
             text=[f"{v:.1f}%" for v in part["porcentaje"]],
-            textposition="top left" if moment == "Pretest" else "bottom right",
+            textposition="top left" if baseline else "bottom right",
             cliponaxis=False,
             customdata=part[["cantidad", "total"]].assign(categoria=part_categories).values.tolist(),
             hovertemplate="%{customdata[2]}<br>%{x:.1f}%<br>Respuestas Sí: %{customdata[0]} de %{customdata[1]}<extra>%{fullData.name}</extra>",
         ))
-    fig.update_layout(title="Porcentaje de observaciones con respuesta Sí en cada práctica",
-                      height=max(600, len(categories) * 48 + 200))
+    fig.update_layout(title=title, height=max(600 if grouped else 440, len(categories) * 48 + 200))
     fig.update_xaxes(range=[-5, 112], ticksuffix="%", title="Porcentaje de clases observadas")
     fig.update_yaxes(gridcolor="lightgray", gridwidth=1, showgrid=True,
                      autorange="reversed", title=None)
-    _show(fig, margin=dict(l=300, r=35, t=125, b=55))
+    if not grouped:
+        fig.update_yaxes(categoryorder="array", categoryarray=category_axis(categories), automargin=True)
+    _show(fig, margin=dict(l=300 if grouped else 25, r=35, t=125, b=55))
 
 
 def observaciones_generales(obs_generales, momentos_practicas=None):
@@ -399,7 +407,11 @@ def observaciones_generales(obs_generales, momentos_practicas=None):
     if absent:
         _missing("Prácticas generales no disponibles", absent)
     practices = df if momentos_practicas is None else df[df["momento"].isin(momentos_practicas)]
-    _practice_comparison(_percent_rows(practices, GENERAL_PRACTICES, totals=df.groupby("momento").size()))
+    _comparison(
+        _percent_rows(practices, GENERAL_PRACTICES, totals=df.groupby("momento").size()),
+        "Porcentaje de observaciones con respuesta Sí en cada práctica",
+        grouped=True,
+    )
 
     st.subheader("Uso de guías de aprendizaje")
     if "guia_pedagogica" not in df:
@@ -589,10 +601,16 @@ def observaciones_stem(obs_generales):
         for i in typed.index]
     _bars(_categorical_rows(typed, "tipo_practica"), "Distribución de observaciones según tipo de práctica STEM", horizontal=False)
     st.subheader("Detalle de subhabilidades aplicadas")
-    _group_detail(df[sub.fillna(False)].copy(), {
+    subskills_title = "Subhabilidades en observaciones que las aplican"
+    subskills = {
         "descomposicion": "Descomposición", "patrones": "Patrones", "algoritmico": "Pensamiento algorítmico",
         "depuracion": "Depuración", "abstraccion": "Abstracción", "logico": "Pensamiento lógico",
-    }, "Subhabilidades en observaciones que las aplican", horizontal=False, totals=total_by_moment)
+    }
+    absent = [column for column in subskills if column not in df]
+    if absent:
+        _missing(subskills_title + " (campos no disponibles)", absent)
+    comparison = df[sub.fillna(False) & df["momento"].isin(HISTORICAL_COMPARISON_MOMENTS)]
+    _comparison(_percent_rows(comparison, subskills, totals=total_by_moment), subskills_title)
     st.subheader("Detalle de prácticas de Weintrop aplicadas")
     _group_detail(df[weintrop].copy(), main, "Distribución general de prácticas de Weintrop", horizontal=False,
                   totals=total_by_moment)

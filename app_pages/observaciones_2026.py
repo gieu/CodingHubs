@@ -2,6 +2,7 @@ import pandas as pd
 import streamlit as st
 
 from actions.observaciones_2026_actions import (
+    HISTORICAL_COMPARISON_MOMENTS,
     instantaneas,
     observaciones_generales,
     observaciones_stem,
@@ -130,7 +131,7 @@ def mostrar_observaciones(df_instantaneas, df_generales, especialidad=None):
     else:
         st.info("No hay datos de instantáneas disponibles para esta selección.")
     if not df_generales.empty:
-        observaciones_generales(df_generales.copy(), momentos_practicas=("2024_1", "2026_1"))
+        observaciones_generales(df_generales.copy(), momentos_practicas=HISTORICAL_COMPARISON_MOMENTS)
         if especialidad == "TI":
             observaciones_ti(df_generales.copy())
         elif especialidad == "STEM":
