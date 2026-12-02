@@ -62,6 +62,12 @@ def main():
                 url_path="/marco"
             ),
             st.Page(
+                page="app_pages/planes_estudio_manizales.py",
+                title="Planes de estudio de Manizales",
+                icon="📚",
+                url_path="planes_estudio_manizales"
+            ),
+            st.Page(
                 page="app_pages/marco_bucaramanga.py",
                 title="Marco Bucaramanga",
                 icon="📊",
