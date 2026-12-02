@@ -52,6 +52,7 @@ NAVBAR_TEMPLATE = """
                 <span class="dropdown-label">General</span>
                 <a href="{BASE_URL}pares" target="_self">Pares Expertos</a>
                 <a href="{BASE_URL}marco" target="_self">Marco de Calidad</a>
+                <a href="{BASE_URL}planes_estudio_manizales" target="_self">Planes de estudio</a>
                 <a href="{BASE_URL}estudiantes_analisis" target="_self">Evaluación a Estudiantes</a>
                 <a href="{BASE_URL}pares_analisis" target="_self">Análisis de Masters</a>
                 <a href="{BASE_URL}seguimiento_rural" target="_self">Seguimiento Rural</a>
