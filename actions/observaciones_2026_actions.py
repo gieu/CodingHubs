@@ -424,21 +424,21 @@ def _gender_practices(df):
         st.info("Prácticas de equidad de género: no hay respuestas disponibles para graficar.")
         return
     moments = _moments(rows)
-    st.markdown(" | ".join(f"**{m}:** N={int(totals[m])}" for m in moments))
     # Una práctica sin ningún registro solo dibuja ceros: se nombra en una nota en vez de ocupar un panel.
     with_data = rows.groupby("categoria")["cantidad"].sum()
     empty = [label for label in equity.values() if with_data.get(label, 0) == 0]
     labels = [label for label in equity.values() if label not in empty]
-    rows = rows[rows["categoria"].isin(labels)]
+    rows = rows[rows["categoria"].isin(labels)].copy()
     if rows.empty:
         st.info("Prácticas de equidad de género: ningún observador registró estas prácticas en la selección.")
         return
+    rows["momento_n"] = rows["momento"].map(lambda m: f"{m} (n={int(totals[m])})")
     fig = px.bar(
-        rows, x="porcentaje", y="momento", color="categoria", facet_col="categoria",
-        facet_col_wrap=3, facet_row_spacing=0.16, facet_col_spacing=0.07, orientation="h",
+        rows, x="porcentaje", y="momento_n", color="categoria", facet_col="categoria",
+        facet_col_wrap=3, facet_row_spacing=0.16, facet_col_spacing=0.11, orientation="h",
         text="porcentaje", custom_data=["cantidad", "total"],
         color_discrete_map=dict(zip(GENDER_PRACTICES.values(), CATEGORY_COLORS)),
-        category_orders={"momento": moments[::-1], "categoria": labels},
+        category_orders={"momento_n": [f"{m} (n={int(totals[m])})" for m in moments], "categoria": labels},
         labels={"porcentaje": "Observaciones (%)"},
     )
     fig.update_traces(
@@ -466,6 +466,46 @@ def _gender_practices(df):
                    "Ningún observador marcó estas opciones en las fuentes seleccionadas.")
 
 
+def _class_gender(df):
+    st.subheader("Composición del curso por género")
+    columns = ["est_femenino", "est_masculino"]
+    if any(c not in df for c in columns):
+        _missing("Composición del curso por género", [c for c in columns if c not in df])
+        return
+    counts = df[columns].apply(pd.to_numeric, errors="coerce")
+    valid = counts.notna().all(axis=1)
+    data = counts[valid].groupby(df.loc[valid, "momento"]).agg(["sum", "size"])
+    if data.empty:
+        st.info("Composición del curso por género: no hay conteos de estudiantes registrados.")
+        return
+    moments = [m for m in _moments(df) if m in data.index]
+    st.caption("Porcentaje de estudiantes mujeres y hombres presentes en las clases observadas de cada momento. "
+               "Se suman los estudiantes de todas las clases del momento; n indica el número de clases.")
+    fig = go.Figure()
+    for column, name, color in [("est_femenino", "Mujeres", "#ff7f00"), ("est_masculino", "Hombres", "#00A651")]:
+        students = [int(data.loc[m, (column, "sum")]) for m in moments]
+        totals = [int(data.loc[m, ("est_femenino", "sum")] + data.loc[m, ("est_masculino", "sum")]) for m in moments]
+        pct = [s / t * 100 if t else 0 for s, t in zip(students, totals)]
+        fig.add_trace(go.Bar(
+            y=[f"{m} (n={int(data.loc[m, (column, 'size')])})" for m in moments], x=pct, name=name,
+            orientation="h", marker_color=color, text=[f"{v:.1f}% ({s})" for v, s in zip(pct, students)],
+            textposition="inside", insidetextanchor="middle", textfont=dict(color="white", size=13),
+            customdata=[[s, t] for s, t in zip(students, totals)],
+            hovertemplate=f"{name}: %{{customdata[0]}} de %{{customdata[1]}} estudiantes<br>%{{x:.1f}}%<extra></extra>",
+        ))
+    fig.update_layout(title="Composición por género de los cursos observados", barmode="stack",
+                      height=160 + 62 * len(moments), bargap=0.3, legend_traceorder="normal")
+    fig.update_xaxes(range=[0, 100], ticksuffix="%", title="Estudiantes (%)", gridcolor="#E8EEF5")
+    fig.update_yaxes(title=None, autorange="reversed", ticks="outside", ticklen=8, tickcolor="rgba(0,0,0,0)")
+    _show(fig)
+    if "total_estudiantes" in df:
+        total = pd.to_numeric(df.loc[valid, "total_estudiantes"], errors="coerce")
+        mismatch = int((counts.loc[valid].sum(axis=1) != total).sum())
+        if mismatch:
+            st.caption(f"Nota: en {mismatch} clase(s) mujeres + hombres no coincide con el total de estudiantes "
+                       "registrado; los porcentajes usan la suma de mujeres y hombres.")
+
+
 def observaciones_generales(obs_generales, momentos_practicas=None):
     st.subheader("Observaciones Generales")
     df = _prepare(obs_generales)
@@ -485,6 +525,7 @@ def observaciones_generales(obs_generales, momentos_practicas=None):
     )
 
     _gender_practices(df)
+    _class_gender(df)
 
     st.subheader("Uso de guías de aprendizaje")
     if "guia_pedagogica" not in df:
