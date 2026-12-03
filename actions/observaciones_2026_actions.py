@@ -1,11 +1,13 @@
 """Gráficas de observaciones 2026, calculadas sobre las respuestas disponibles."""
 
+import math
 import re
 import textwrap
 import unicodedata
 from uuid import uuid4
 
 import pandas as pd
+import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 from plotly.subplots import make_subplots
@@ -395,6 +397,75 @@ def _comparison(rows, title, *, grouped=False):
     _show(fig, margin=dict(l=300 if grouped else 25, r=35, t=125, b=55))
 
 
+# Mismas etiquetas que el tablero de colprograma.
+GENDER_PRACTICES = {
+    "equidad_corrige_sexismo": "Corrección de sexismo",
+    "equidad_liderazgo_fem": "Liderazgo femenino",
+    "equidad_acciones_afirm": "Acciones afirmativas",
+    "equidad_reflexion": "Reflexión sobre equidad",
+    "equidad_lenguaje_inc": "Lenguaje inclusivo",
+    "equidad_ninguna": "Ninguna práctica observada",
+    "equidad_otra": "Otra práctica",
+}
+
+
+def _gender_practices(df):
+    st.subheader("Prácticas pedagógicas en pro de la equidad de género")
+    equity = {c: label for c, label in GENDER_PRACTICES.items() if c in df}
+    if not equity:
+        _missing("Prácticas de equidad de género", list(GENDER_PRACTICES))
+        return
+    st.caption("Cada minigráfica muestra el porcentaje de observaciones en las que se registró la práctica. "
+               "Es una pregunta de selección múltiple: una clase puede incluir varias prácticas y, por tanto, "
+               "los porcentajes no suman 100%.")
+    totals = df.groupby("momento").size()
+    rows = _percent_rows(df, equity, checklist=True, totals=totals)
+    if rows.empty:
+        st.info("Prácticas de equidad de género: no hay respuestas disponibles para graficar.")
+        return
+    moments = _moments(rows)
+    st.markdown(" | ".join(f"**{m}:** N={int(totals[m])}" for m in moments))
+    # Una práctica sin ningún registro solo dibuja ceros: se nombra en una nota en vez de ocupar un panel.
+    with_data = rows.groupby("categoria")["cantidad"].sum()
+    empty = [label for label in equity.values() if with_data.get(label, 0) == 0]
+    labels = [label for label in equity.values() if label not in empty]
+    rows = rows[rows["categoria"].isin(labels)]
+    if rows.empty:
+        st.info("Prácticas de equidad de género: ningún observador registró estas prácticas en la selección.")
+        return
+    fig = px.bar(
+        rows, x="porcentaje", y="momento", color="categoria", facet_col="categoria",
+        facet_col_wrap=3, facet_row_spacing=0.16, facet_col_spacing=0.07, orientation="h",
+        text="porcentaje", custom_data=["cantidad", "total"],
+        color_discrete_map=dict(zip(GENDER_PRACTICES.values(), CATEGORY_COLORS)),
+        category_orders={"momento": moments[::-1], "categoria": labels},
+        labels={"porcentaje": "Observaciones (%)"},
+    )
+    fig.update_traces(
+        texttemplate="%{text:.1f}%", textposition="outside", cliponaxis=False,
+        hovertemplate="Momento: %{y}<br>Observaciones: %{customdata[0]} de %{customdata[1]}"
+                      "<br>Porcentaje: %{x:.1f}%<extra></extra>",
+    )
+    fig.for_each_annotation(lambda a: a.update(text=f"<b>{a.text.split('=')[-1]}</b>",
+                                               font=dict(size=14, color="#282255"), yshift=8))
+    axis_max = min(100, max(20, int(math.ceil(rows["porcentaje"].max() * 1.1 / 10) * 10)))
+    # Margen extra a la derecha para que la etiqueta de una barra al 100% no se corte.
+    ticks = list(range(0, axis_max + 1, 20 if axis_max > 60 else 10))
+    fig.update_xaxes(range=[0, axis_max * 1.15], tickvals=ticks, ticktext=[f"{t}%" for t in ticks],
+                     showticklabels=True, title="Observaciones (%)",
+                     showgrid=True, gridcolor="#E8EEF5", zeroline=True, zerolinecolor="#8D8D96")
+    # Espacio arriba y abajo para que las barras no toquen el título del panel.
+    fig.update_yaxes(title="", showticklabels=True, range=[-0.7, len(moments) - 0.3],
+                     ticks="outside", ticklen=8, tickcolor="rgba(0,0,0,0)")
+    fig.update_layout(title="Porcentaje de observaciones con cada práctica de equidad de género",
+                      height=120 + 380 * math.ceil(len(labels) / 3), showlegend=False, bargap=0.3,
+                      uniformtext=dict(minsize=11, mode="show"))
+    _show(fig, margin=dict(l=55, r=45, t=110, b=65))
+    if empty:
+        st.caption(f"Sin registros en ningún momento (no se grafican): {', '.join(empty)}. "
+                   "Ningún observador marcó estas opciones en las fuentes seleccionadas.")
+
+
 def observaciones_generales(obs_generales, momentos_practicas=None):
     st.subheader("Observaciones Generales")
     df = _prepare(obs_generales)
@@ -412,6 +483,8 @@ def observaciones_generales(obs_generales, momentos_practicas=None):
         "Porcentaje de observaciones con respuesta Sí en cada práctica",
         grouped=True,
     )
+
+    _gender_practices(df)
 
     st.subheader("Uso de guías de aprendizaje")
     if "guia_pedagogica" not in df:
