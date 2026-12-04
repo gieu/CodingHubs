@@ -14,7 +14,7 @@ from actions.planes_drive import (
 )
 from constants.footer_constants import FOOTER_HTML, IMAGENES_BASE64
 from constants.header_constants import header
-from constants.marco_constants import MAPPING
+from constants.marco_constants import CODIGO_IE_NOMBRES, MAPPING
 from utils.chart_config import get_chart_config
 
 
@@ -74,7 +74,10 @@ def cargar_planes(formatos, version_extractor):
 @st.cache_data(ttl=600)
 def cargar_dimension_2():
     df = pd.read_csv(DIMENSION_2_URL)
-    df["colegio"] = df["codigo_ie"].map(nombre_corto)
+    df["colegio"] = [
+        f"{nombre_corto(ie)} · {CODIGO_IE_NOMBRES[ie]}" if ie in CODIGO_IE_NOMBRES else nombre_corto(ie)
+        for ie in df["codigo_ie"]
+    ]
     return df
 
 
@@ -232,7 +235,11 @@ col_subieron.metric("Subieron en la dimensión 2", f"{subieron} de {len(colegios
 st.subheader("En qué grados aparece el pensamiento computacional y qué nivel alcanzó cada colegio")
 st.plotly_chart(
     grafica_planes_niveles(orden, menciones_df, dim2),
-    config={**chart_config, "displayModeBar": False}, theme=None, key="planes_manizales_grafica",
+    config={
+        **chart_config, "modeBarButtonsToRemove": ["select2d", "lasso2d", "autoScale2d", "resetScale2d"],
+        "toImageButtonOptions": {**chart_config["toImageButtonOptions"], "filename": "planes_estudio_manizales"},
+    },
+    theme=None, key="planes_manizales_grafica",
 )
 st.caption(
     "Izquierda: cada punto de color indica que el plan o la malla del colegio menciona esa práctica en ese grado; "
