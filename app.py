@@ -134,6 +134,12 @@ def main():
                 title="Análisis de Estudiantes",
                 icon="📝",
                 url_path="/estudiantes_analisis"
+            ),
+            st.Page(
+                page="app_pages/estudiantes_bucaramanga_2026.py",
+                title="Estudiantes 2026 Bucaramanga",
+                icon="🎓",
+                url_path="/estudiantes_bucaramanga_2026"
             )
         ]
     }
