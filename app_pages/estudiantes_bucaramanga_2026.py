@@ -169,7 +169,7 @@ with st.expander("Fuente y criterios"):
         f"Calculado en vivo desde el [consolidado longitudinal]({SOURCE_URL}) en Drive (cortes `post_2024`, `post_2025` y `final_2026`; "
         "se excluye `pre_2024`), con los mismos criterios de los informes por nodo de Bucaramanga. Habilidades: promedio de las columnas "
         "`% Correctas - …` del corte final 2026. Motivación: promedio de `sentir`, `hacer` y `capacidad_decidir` del corte final 2026. "
-        "Los totales incluyen encuestas sin sexo declarado. Actualización cada cinco minutos. Solo se muestran agregados por nodo, "
+        "Mujeres = total − hombres, así que incluye a quienes respondieron «Prefiero no decir».Actualización cada cinco minutos. Solo se muestran agregados por nodo, "
         "nunca datos individuales de estudiantes."
     )
 
