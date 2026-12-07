@@ -7,8 +7,8 @@ CONSOLIDADO_URL = f"https://drive.google.com/uc?export=download&id={DRIVE_ID}"
 SOURCE_URL = f"https://drive.google.com/file/d/{DRIVE_ID}/view"
 CORTES = ["post_2024", "post_2025", "final_2026"]
 NIVELES = ["basico", "intermedio", "avanzado"]
-SEXOS = {"total": None, "mujeres": "Mujer", "hombres": "Hombre"}
 PREFIJO_HABILIDAD = "% Correctas - "
+HABILIDADES_EXCLUIDAS = {f"{PREFIJO_HABILIDAD}Ciclos"}  # decisión del equipo: no se reporta
 # Etiquetas abreviadas de las tres dimensiones tal como las nombra el informe por nodo.
 MOTIVACION = {"sentir": "Amor por la materia", "hacer": "Deseo de participar en las clases",
               "capacidad_decidir": "Capacidad para decidir su futuro en STEM"}
@@ -19,13 +19,19 @@ def leer_consolidado(url=CONSOLIDADO_URL):
     faltantes = {"codigo_ie", "anio", "momento", "sexo", "puntaje_PC_estudiante", *MOTIVACION} - set(datos.columns)
     if faltantes or not any(c.startswith(PREFIJO_HABILIDAD) for c in datos.columns):
         raise ValueError(f"El consolidado no tiene las columnas esperadas: {sorted(faltantes)}")
+    datos = datos.drop(columns=HABILIDADES_EXCLUIDAS, errors="ignore")
     return datos[datos["momento"].isin(CORTES)].copy()
 
 
 def por_grupo(datos):
-    """Devuelve (grupo, filas) para total, mujeres y hombres; el total incluye sexo no declarado."""
-    for grupo, sexo in SEXOS.items():
-        yield grupo, datos if sexo is None else datos[datos["sexo"] == sexo]
+    """Devuelve (grupo, filas) para total, mujeres y hombres.
+
+    Regla del proyecto: mujeres = total - hombres, así que incluye "Prefiero no decir" y sexo vacío.
+    """
+    hombre = datos["sexo"].eq("Hombre")
+    yield "total", datos
+    yield "mujeres", datos[~hombre]
+    yield "hombres", datos[hombre]
 
 
 def agregar(datos):
