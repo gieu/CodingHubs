@@ -63,6 +63,7 @@ NAVBAR_TEMPLATE = """
             <div class="dropdown-content">
                 <a href="{BASE_URL}marco_bucaramanga" target="_self">Marco de Calidad</a>
                 <a href="{BASE_URL}biobots2026_bucaramanga" target="_self">Biobots 2026</a>
+                <a href="{BASE_URL}estudiantes_bucaramanga_2026" target="_self">Estudiantes 2026</a>
             </div>
         </div>
     </div>
