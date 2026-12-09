@@ -9,6 +9,18 @@ CORTES = ["post_2024", "post_2025", "final_2026"]
 NIVELES = ["basico", "intermedio", "avanzado"]
 PREFIJO_HABILIDAD = "% Correctas - "
 HABILIDADES_EXCLUIDAS = {f"{PREFIJO_HABILIDAD}Ciclos"}  # decisión del equipo: no se reporta
+# Nombre visible y mini descripción de cada habilidad; una columna nueva sin entrada conserva su nombre original.
+HABILIDADES = {
+    "Operadores lógicos": ("Pensamiento lógico", "Combina condiciones con Y, O y NO para tomar decisiones."),
+    "Variables": ("Uso de variables", "Guarda y actualiza datos para usarlos durante un programa."),
+    "Condicionales": ("Toma de decisiones", "Usa «si… entonces…» para elegir qué hacer según la situación."),
+    "Algoritmos": ("Diseño de algoritmos", "Organiza pasos ordenados para resolver un problema."),
+    "Patrones": ("Reconocimiento de patrones", "Identifica regularidades y elementos que se repiten."),
+    "Depuración": ("Depuración de errores", "Encuentra y corrige errores en una secuencia o programa."),
+    "Programación": ("Programación", "Escribe instrucciones que un computador puede ejecutar."),
+    "Datos": ("Análisis de datos", "Lee, organiza e interpreta información."),
+}
+DESCRIPCIONES = dict(HABILIDADES.values())
 # Etiquetas abreviadas de las tres dimensiones tal como las nombra el informe por nodo.
 MOTIVACION = {"sentir": "Amor por la materia", "hacer": "Deseo de participar en las clases",
               "capacidad_decidir": "Capacidad para decidir su futuro en STEM"}
@@ -56,7 +68,8 @@ def agregar(datos):
         tabla = largo.groupby(["codigo_ie", "habilidad"])["valor"].agg(promedio="mean", n="size").reset_index()
         habilidades.append(tabla.rename(columns={"codigo_ie": "nodo"}).assign(grupo=grupo))
     habilidades = pd.concat(habilidades, ignore_index=True)
-    habilidades["habilidad"] = habilidades["habilidad"].str.removeprefix(PREFIJO_HABILIDAD)
+    original = habilidades["habilidad"].str.removeprefix(PREFIJO_HABILIDAD)
+    habilidades["habilidad"] = original.map(lambda h: HABILIDADES.get(h, (h,))[0])
     if not habilidades["promedio"].between(0, 100).all():
         raise ValueError("Los promedios por habilidad deben estar entre 0 y 100.")
     motivacion = final.groupby("codigo_ie")[list(MOTIVACION)].mean().rename_axis("nodo").reset_index()

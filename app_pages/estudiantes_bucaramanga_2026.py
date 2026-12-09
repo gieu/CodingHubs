@@ -7,7 +7,7 @@ from actions.observaciones_2026_actions import CATEGORY_COLORS, chart_config
 from constants.footer_constants import FOOTER_HTML, IMAGENES_BASE64
 from constants.header_constants import header
 from utils.estudiantes_bucaramanga import (
-    MOTIVACION, NIVELES, SOURCE_URL, agregar, leer_consolidado, habilidades_nodo_vs_ciudad, niveles_nodo_vs_ciudad, porcentajes_niveles, ranking_nodos,
+    DESCRIPCIONES, MOTIVACION, NIVELES, SOURCE_URL, agregar, leer_consolidado, habilidades_nodo_vs_ciudad, niveles_nodo_vs_ciudad, porcentajes_niveles, ranking_nodos,
 )
 
 # Paleta compartida de las páginas de Manizales y Bucaramanga (observaciones, encuentros, marco).
@@ -91,17 +91,20 @@ if hab.empty:
 else:
     tabla_hab = hab.reset_index().melt(id_vars=["habilidad", "n"], value_vars=["promedio", "ciudad"], var_name="ambito", value_name="valor")
     tabla_hab["ambito"] = tabla_hab["ambito"].map({"promedio": "Nodo", "ciudad": "Bucaramanga"})
+    tabla_hab["descripcion"] = tabla_hab["habilidad"].map(DESCRIPCIONES).fillna("")
     fig = px.bar(tabla_hab, y="habilidad", x="valor", color="ambito", barmode="group", orientation="h",
                  text=tabla_hab["valor"].map(lambda v: f"{v:.1f}"), color_discrete_map=COLORES_AMBITO,
+                 hover_data={"descripcion": True}, labels={"descripcion": "Descripción", "habilidad": "Habilidad"},
                  category_orders={"habilidad": list(hab.index)}, title=f"Promedio por habilidad (0-100) · {grupo_label}")
     fig.update_traces(textposition="outside", cliponaxis=False)
     fig.update_xaxes(range=[0, 105], title="Promedio")
     fig.update_yaxes(title="")
     plot(fig, "habilidades", height=520)
     st.caption("Bucaramanga = promedio de los diez nodos, incluido el nodo seleccionado, ponderado por el número de estudiantes (n) de cada nodo.")
+    st.markdown("\n".join(f"- **{h}:** {DESCRIPCIONES[h]}" for h in hab.index if h in DESCRIPCIONES))
     with st.expander("Ver cifras · Habilidades"):
-        st.dataframe(hab.reset_index().rename(columns={"habilidad": "Habilidad", "promedio": "Nodo", "ciudad": "Bucaramanga",
-                                                      "diferencia": "Diferencia (pts)", "n": "n"}).round(1),
+        st.dataframe(hab.reset_index().assign(descripcion=lambda d: d["habilidad"].map(DESCRIPCIONES)).rename(columns={"habilidad": "Habilidad", "promedio": "Nodo", "ciudad": "Bucaramanga",
+                                                      "diferencia": "Diferencia (pts)", "n": "n", "descripcion": "Descripción"}).round(1),
                      hide_index=True, width="stretch")
 
 st.markdown("---")
